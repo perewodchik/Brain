@@ -4,7 +4,7 @@ import { rrect, label, bar } from '../core/draw';
 
 const CN = ['A', 'B', 'C'], HN = 50, DN = 120;
 export interface GS extends ModuleState {
-  go: Float32Array; nogo: Float32Array; V: Float32Array; P: Float32Array;
+  go: Float32Array; nogo: Float32Array; V: Float32Array; P: Float32Array; crit: number; // crit — критик: ожидание награды в этой ситуации
   hist: number[]; da: number[]; trials: number; none: number; last: number;
 }
 type GP = { da: number; noise: number; lr: number; show: boolean };
@@ -29,15 +29,15 @@ export const ganglia: BrainModule<GS, GP> = {
     brain: 'Управление поведением — это по большей части снятие торможения с одного варианта. Дофамин не «удовольствие», а сигнал «лучше или хуже, чем я ожидал». Модели такого рода (Frank, 2005) объясняют, почему при нехватке дофамина трудно начать движение.',
   },
   init(_p, seed) {
-    return { rng: makeRng(seed), t: 0, seed, go: new Float32Array([0.5, 0.5, 0.5]), nogo: new Float32Array([0.5, 0.5, 0.5]), V: new Float32Array([0.5, 0.5, 0.5]), P: new Float32Array([0.2, 0.5, 0.8]), hist: [], da: [], trials: 0, none: 0, last: -2 };
+    return { rng: makeRng(seed), t: 0, seed, go: new Float32Array([0.5, 0.5, 0.5]), nogo: new Float32Array([0.5, 0.5, 0.5]), V: new Float32Array([0.5, 0.5, 0.5]), P: new Float32Array([0.2, 0.5, 0.8]), crit: 0.5, hist: [], da: [], trials: 0, none: 0, last: -2 };
   },
   step(s, p) {
     const r = s.rng; let best = -1, bv = -1e9;
     for (let k = 0; k < 3; k++) { const net = (1 + p.da) * s.go[k] - (1 - p.da) * s.nogo[k] + p.noise * randn(r); if (net > 0.02 && net > bv) { bv = net; best = k; } }
     s.trials++; s.t++; s.last = best; let d = 0;
-    if (best < 0) { s.none++; s.hist.push(0); }
+    if (best < 0) { s.none++; s.hist.push(0); s.crit += 0.1 * (0 - s.crit); }  // бездействие тоже результат: ничего не получил
     else {
-      const rw = rand(r) < s.P[best] ? 1 : 0; d = rw - s.V[best]; s.V[best] += 0.15 * d;
+      const rw = rand(r) < s.P[best] ? 1 : 0; d = rw - s.crit; s.crit += 0.1 * d; s.V[best] += 0.15 * (rw - s.V[best]);
       if (d > 0) { s.go[best] += p.lr * d * (1 - s.go[best]); s.nogo[best] -= p.lr * d * s.nogo[best]; }
       else { s.nogo[best] += p.lr * -d * (1 - s.nogo[best]); s.go[best] -= p.lr * -d * s.go[best]; }
       s.hist.push(rw);
