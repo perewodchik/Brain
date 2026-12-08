@@ -1,4 +1,4 @@
-import type { BrainModule, ModuleState } from '../core/types';
+import type { BrainModule, ModuleState, Signals } from '../core/types';
 import { makeRng, rand, randInt } from '../core/rng';
 import { rrect, label, bar } from '../core/draw';
 
@@ -32,16 +32,18 @@ export const overlap = (a: Int8Array, b: Int8Array) => { let m = 0; for (let i =
 export function addNoise(s: HS, f: number) { for (let i = 0; i < N; i++) if (rand(s.rng) < f) s.s[i] = -s.s[i] as any; s.recall = false; }
 function best(s: HS) { let k = -1, m = 0; s.pats.forEach((p, i) => { const o = Math.abs(overlap(p, s.s)); if (o > m) { m = o; k = i; } }); return [k, m] as const; }
 
-function layout(w: number) {
-  const tw = Math.min(54, (w - 9 * 8) / 10), cols = Math.max(1, Math.floor((w + 8) / (tw + 8)));
-  return { grid: w, tw, cols, ty: w + 14 };
+function layout(w: number, h: number) {
+  const grid = Math.min(h, w * 0.72), ax = grid + 14, area = w - ax;
+  const tw = Math.max(28, Math.min(54, (area - 8) / 2)), cols = Math.max(1, Math.floor((area + 8) / (tw + 8))), rowH = tw + 18;
+  return { grid, ax, tw, cols, rowH, rows: Math.max(1, Math.floor((h + 6) / rowH)) };
 }
+const thumbAt = (L: ReturnType<typeof layout>, j: number) => [L.ax + (j % L.cols) * (L.tw + 8), Math.floor(j / L.cols) * L.rowH] as const;
 
 export const hopfield: BrainModule<HS, HP> = {
   id: 'hopfield', tab: 'Память', hash: 'memory', title: 'Память как яма, в которую скатывается состояние',
-  dt: 1, unit: 'шаг', rate: 60, aspect: 0.74,
+  dt: 1, unit: 'шаг', rate: 60, aspect: 1.3,
   canvasLabel: 'Решётка 12 на 12 нейронов и миниатюры сохранённых воспоминаний',
-  caption: 'Рисуй пальцем по решётке: 144 нейрона, каждый включён или выключен. Ниже — сохранённые воспоминания и сходство с текущим состоянием; нажми на миниатюру, чтобы загрузить её.',
+  caption: 'Рисуй пальцем по решётке: 144 нейрона, каждый включён или выключен. Справа — сохранённые воспоминания и сходство с текущим состоянием; нажми на миниатюру, чтобы загрузить её.',
   params: {
     updates: { kind: 'range', label: 'Обновлений нейронов за шаг', min: 1, max: 100, step: 1, value: 25 },
     temp: { kind: 'range', label: 'Температура, шум вспоминания', min: 0, max: 1, step: 0.02, value: 0, digits: 2, hint: 'При T > 0 нейрон иногда идёт против поля: так шум выбивает из мелких ложных ям' },
@@ -57,7 +59,7 @@ export const hopfield: BrainModule<HS, HP> = {
     const s: HS = { rng: makeRng(seed), t: 0, seed, s: new Int8Array(N).fill(-1), W: new Float32Array(N * N), pats: PRESETS.map(([, p]) => p.slice()), names: PRESETS.map(([n]) => n), recall: false, stable: 0, flips: 0, paint: 0 };
     learn(s); s.s = s.pats[0].slice(); addNoise(s, 0.25); return s;
   },
-  step(s, p) {
+  step(s, p): Signals {
     s.t++; s.flips = 0;
     if (!s.recall || !s.pats.length) return {};
     for (let k = 0; k < p.updates; k++) {
@@ -88,9 +90,9 @@ export const hopfield: BrainModule<HS, HP> = {
     { id: 'forget', label: 'Забыть всё', run: s => { s.pats = []; s.names = []; learn(s); s.recall = false; } },
   ],
   pointer(s, _p, e) {
-    const L = layout(e.w), c = L.grid / G;
+    const L = layout(e.w, e.h), c = L.grid / G;
     if (e.type === 'up') { s.paint = 0; return false; }
-    if (e.y < L.grid) {
+    if (e.x < L.grid && e.y < L.grid) {
       const i = Math.floor(e.y / c) * G + Math.floor(e.x / c);
       if (i < 0 || i >= N) return false;
       if (e.type === 'down') { s.paint = -s.s[i]; s.recall = false; }
@@ -98,19 +100,20 @@ export const hopfield: BrainModule<HS, HP> = {
       return false;
     }
     if (e.type !== 'down') return false;
-    const col = Math.floor(e.x / (L.tw + 8)), row = Math.floor((e.y - L.ty) / (L.tw + 22)), k = row * L.cols + col;
-    if (col < L.cols && k >= 0 && k < s.pats.length) { s.s = s.pats[k].slice(); s.recall = false; return true; }
+    for (let j = 0; j < Math.min(s.pats.length, L.cols * L.rows); j++) { const [X, Y] = thumbAt(L, j); if (e.x >= X && e.x <= X + L.tw && e.y >= Y && e.y <= Y + L.tw + 12) { s.s = s.pats[j].slice(); s.recall = false; return true; } }
     return false;
   },
-  draw(x, s, _p, { w, k }) {
-    const L = layout(w), c = L.grid / G;
+  draw(x, s, _p, { w, h, k }) {
+    const L = layout(w, h), c = L.grid / G;
     for (let i = 0; i < N; i++) { rrect(x, (i % G) * c + 1.5, ((i / G) | 0) * c + 1.5, c - 3, c - 3, c * 0.22); x.fillStyle = s.s[i] > 0 ? k.ex : k.bg; x.fill(); }
-    s.pats.forEach((pt, j) => {
-      const X = (j % L.cols) * (L.tw + 8), Y = L.ty + Math.floor(j / L.cols) * (L.tw + 22), tc = L.tw / G;
+    const fitN = L.cols * L.rows, shown = Math.min(s.pats.length, s.pats.length > fitN ? fitN - 1 : fitN);
+    for (let j = 0; j < shown; j++) {
+      const pt = s.pats[j], [X, Y] = thumbAt(L, j), tc = L.tw / G;
       rrect(x, X, Y, L.tw, L.tw, 6); x.fillStyle = k.bg; x.fill();
       x.fillStyle = k.ink; for (let i = 0; i < N; i++) if (pt[i] > 0) x.fillRect(X + (i % G) * tc, Y + ((i / G) | 0) * tc, tc, tc);
       const m = overlap(pt, s.s); bar(x, X, Y + L.tw + 5, L.tw, 6, Math.abs(m), m < 0 ? k.in : k.ex, k.line);
-    });
-    if (!s.pats.length) label(x, 'Память пуста: нарисуй что-нибудь и нажми «Запомнить рисунок»', 4, L.ty + 18, k.mut, 13);
+    }
+    if (shown < s.pats.length) { const [X, Y] = thumbAt(L, shown); label(x, '+' + (s.pats.length - shown), X + L.tw / 2, Y + L.tw / 2 + 5, k.mut, 14, 600, 'center'); }
+    if (!s.pats.length) { label(x, 'Память пуста:', L.ax, 18, k.mut, 13); label(x, 'нарисуй и нажми', L.ax, 36, k.mut, 13); label(x, '«Запомнить рисунок»', L.ax, 54, k.mut, 13); }
   },
 };
