@@ -19,3 +19,5 @@ npm test         # тесты-явления
 npm run build    # dist/index.html — одна страница
 npm run smoke    # сборка + браузерная проверка всех вкладок (нужен Playwright)
 ```
+
+Рабочая версия: https://brain-lab-nine.vercel.app (Vercel, проект `brain-lab`; деплоится собранный `dist/index.html`).
