@@ -17,4 +17,5 @@ npm install
 npm run dev      # разработка
 npm test         # тесты-явления
 npm run build    # dist/index.html — одна страница
+npm run smoke    # сборка + браузерная проверка всех вкладок (нужен Playwright)
 ```

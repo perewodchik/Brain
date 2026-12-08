@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "smoke": "vite build && NODE_PATH=$(npm root -g) node scripts/smoke.mjs"
   },
   "devDependencies": {
     "typescript": "^5.6.0",
