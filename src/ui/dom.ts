@@ -1,13 +1,20 @@
-export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, any> = {}, ...kids: (Node | string | null | undefined)[]) => {
-  const e = document.createElement(tag);
-  for (const k in attrs) { const v = attrs[k]; if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) (e as any)[k] = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v === true ? '' : String(v)); }
-  for (const c of kids) if (c != null) e.append(c);
-  return e;
-};
-export function fit(cv: HTMLCanvasElement): [CanvasRenderingContext2D, number, number] {
-  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
-  const w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
-  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const x = cv.getContext('2d')!; x.setTransform(d, 0, 0, d, 0, 0); return [x, r.width, r.height];
+/** Небольшой помощник для создания элементов. */
+type Attrs = Record<string, string | number | boolean | ((e: any) => void) | undefined>;
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...kids: (Node | string | null | undefined | false)[]): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === false) continue;
+    if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v as any);
+    else if (k === 'html') el.innerHTML = String(v);
+    else if (k === 'class') el.className = String(v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const c of kids) if (c !== null && c !== undefined && c !== false) el.append(c);
+  return el;
 }
-export const fmt = (v: number, digits?: number) => (digits == null ? String(Math.round(v * 1000) / 1000) : v.toFixed(digits));
+export function download(name: string, data: Blob | string, type = 'text/csv;charset=utf-8') {
+  const blob = typeof data === 'string' ? new Blob(['﻿' + data], { type }) : data;
+  const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+export const fmt = (v: number, digits = 2) => (Number.isFinite(v) ? (+v.toFixed(digits)).toString().replace('-', '−') : '—');

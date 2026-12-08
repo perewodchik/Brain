@@ -1,19 +1,18 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Лаборатория мозга</title>
-<meta name="claude:search" content="Браузерный симулятор игрушечных моделей мозга: сеть Хопфилда, спайковая сеть Ижикевича с STDP, поток мыслей в глобальном рабочем пространстве, базальные ганглии с дофамином, консолидация памяти во сне, мысли на спайковых ансамблях, предсказывающее кодирование, агент в 2D-мире и эволюция параметров мозга. У каждой модели ползунки, seed, пауза и шаг, графики датчиков и журнал экспериментов с сохранением.">
+<meta name="description" content="Десять вычислительных моделей мозга: нейрон, сеть, память, мысли, выбор, сон, восприятие, поведение, эволюция. Симуляции и воспроизводимые опыты.">
+<meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,600;1,400&display=swap&subset=cyrillic" rel="stylesheet">
 </head>
 <body>
-<header>
- <div class="top"><h1>Лаборатория мозга</h1><span class="mut small">модели памяти, мыслей, сна, восприятия и управления</span></div>
- <nav role="tablist" aria-label="Модели" id="tabs"></nav>
-</header>
-<main id="main"></main>
+<div id="app"></div>
+<noscript>Для симуляций нужен JavaScript.</noscript>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
